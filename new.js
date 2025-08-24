@@ -221,8 +221,12 @@ const utils = {
         if (action === 'Upsell') {
             directive.payload.upsellMessage = MESSAGES.upsell;
         }
+
+        const sessionAttributes = handlerInput.attributesManager.getSessionAttributes() || {};
+        sessionAttributes.purchaseInProgress = true;
+        handlerInput.attributesManager.setSessionAttributes(sessionAttributes);
     
-        return handlerInput.responseBuilder.addDirective(directive);
+        return handlerInput.responseBuilder.addDirective(directive).withShouldEndSession(true);
     },
     
     /**
@@ -260,7 +264,7 @@ const LaunchRequestHandler = {
                 .getResponse();
         }
         
-        return utils.buildPurchaseDirective(handlerInput, 'Upsell', productId).getResponse();
+        return utils.buildPurchaseDirective(handlerInput, 'Upsell', productId).withShouldEndSession(true).getResponse();
     }
 };
 
@@ -331,7 +335,7 @@ const SubscriptionHandler = {
         const requestType = Alexa.getRequestType(handlerInput.requestEnvelope);
         if (requestType !== 'IntentRequest') return false;
         const intentName = Alexa.getIntentName(handlerInput.requestEnvelope);
-        return intentName === 'SubscribeIntent' || intentName === 'AMAZON.YesIntent';
+        return intentName === 'SubscribeIntent';
     },
     async handle(handlerInput) {
         const { productId } = await utils.getISPStatus(handlerInput);
@@ -378,6 +382,12 @@ const PurchaseResponseHandler = {
         const purchaseResult = payload?.purchaseResult;
         
         console.log(`Purchase response - Action: ${name}, Result: ${purchaseResult}`);
+
+        const sessionAttributes = handlerInput.attributesManager.getSessionAttributes() || {};
+        if (sessionAttributes.purchaseInProgress) {
+            delete sessionAttributes.purchaseInProgress;
+            handlerInput.attributesManager.setSessionAttributes(sessionAttributes);
+        }
         
         if ((name === 'Buy' || name === 'Upsell') && purchaseResult === 'ACCEPTED') {
             return handlerInput.responseBuilder
