@@ -384,9 +384,16 @@ const LaunchRequestHandler = {
     },
     async handle(handlerInput) {
         const locale = handlerInput.requestEnvelope.request.locale
-        const noISPLocales = ['en-AU', 'en-IN', 'es-MX', 'hi-IN', 'pt-BR'];
+        const supportedISPLocales = [
+            'en-US', 'en-CA', 'en-GB',
+            'fr-CA', 'fr-FR',
+            'de-DE',
+            'it-IT',
+            'ja-JP',
+            'es-ES', 'es-US'
+        ];
 
-        if (noISPLocales.includes(locale)) {
+        if (!supportedISPLocales.includes(locale)) {
             // Skip ISP logic for unsupported locales
             return (await utils.buildAudioDirective(handlerInput)).getResponse();
         }
@@ -394,29 +401,20 @@ const LaunchRequestHandler = {
         const { status } = await utils.getISPStatus(handlerInput);
         
             // Auto-play for premium users or if premium is disabled
-        if (status === 'ENTITLED' || !CONFIG.features.usePremiumSubscriptions) {
+        if (status === 'ENTITLED') {
             return (await utils.buildAudioDirective(handlerInput)).getResponse();
         }
 
-        // const speakOutput = utils.getMessage(handlerInput, 'upsell');
-        
-        // // Show upsell for free users
-        // return handlerInput.responseBuilder
-        //     .speak(speakOutput)
-        //     .reprompt(speakOutput)
-        //     .getResponse();
         const { productId } = await utils.getISPStatus(handlerInput);
         const speakOutput = utils.getMessage(handlerInput, 'ispError');
         if (!productId) {
             return handlerInput.responseBuilder
-                //.speak(MESSAGES.ispError)
                 .speak(speakOutput)
                 .getResponse();
         }
         
         return utils.buildPurchaseDirective(handlerInput, 'Upsell', productId).getResponse();
 
-        //return handlerInput.responseBuilder.getResponse();
     }
 };
 
@@ -482,7 +480,7 @@ const ResumeIntentHandler = {
 
 const SubscriptionHandler = {
     canHandle(handlerInput) {
-        if (!CONFIG.features.usePremiumSubscriptions) return false;
+        //if (!CONFIG.features.usePremiumSubscriptions) return false;
         const requestType = Alexa.getRequestType(handlerInput.requestEnvelope);
         if (requestType !== 'IntentRequest') return false;
         const intentName = Alexa.getIntentName(handlerInput.requestEnvelope);
